@@ -1,0 +1,640 @@
+<!--
+  Photo Gallery - Gutenberg Custom HTML Block
+  Beilleszthető egyetlen blokkba. Tartalmaz: CSS + HTML + JS
+  Funkciók: automatikus jobbról-balra görgetés, egér/érintés húzás, lightbox
+-->
+
+<style>
+/* === Photo Gallery Scoped Styles === */
+.pg-section {
+    width: 100%;
+    padding: 80px 0;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.pg-container {
+    max-width: 100%;
+    margin: 0 auto;
+}
+
+/* Slider */
+.pg-slider-wrapper {
+    width: 100%;
+    overflow: hidden;
+    position: relative;
+    cursor: grab;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.pg-slider-wrapper:active {
+    cursor: grabbing;
+}
+
+.pg-slider-track {
+    display: flex;
+    gap: 30px;
+    will-change: transform;
+}
+
+/* Gallery Item */
+.pg-item {
+    flex-shrink: 0;
+    width: 348px;
+    height: 259px;
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.pg-item:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+
+.pg-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: filter 0.4s ease;
+}
+
+.pg-item:hover img {
+    filter: grayscale(100%);
+}
+
+/* Overlay */
+.pg-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+}
+
+.pg-item:hover .pg-overlay {
+    opacity: 1;
+    pointer-events: all;
+}
+
+.pg-zoom-btn {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, 0.5);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.3s ease, background-color 0.3s ease;
+    padding: 0;
+    margin: 0;
+}
+
+.pg-zoom-btn:hover {
+    transform: scale(1.1);
+    background-color: rgba(255, 255, 255, 0.7);
+}
+
+.pg-plus-icon {
+    font-size: 40px;
+    font-weight: 300;
+    color: #000000;
+    line-height: 1;
+}
+
+/* Lightbox */
+.pg-lightbox {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 99999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.pg-lightbox.pg-active {
+    display: flex;
+    opacity: 1;
+}
+
+.pg-lightbox-backdrop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.9);
+    z-index: 1;
+}
+
+.pg-lightbox-content {
+    position: relative;
+    z-index: 2;
+    max-width: 90vw;
+    max-height: 90vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pg-lightbox-img-wrap {
+    max-width: 100%;
+    max-height: 90vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pg-lightbox-img {
+    max-width: 100%;
+    max-height: 90vh;
+    object-fit: contain;
+    border-radius: 4px;
+    box-shadow: 0 10px 50px rgba(0, 0, 0, 0.5);
+}
+
+.pg-lightbox-close {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    width: 50px;
+    height: 50px;
+    background-color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+    z-index: 3;
+    padding: 0;
+    margin: 0;
+}
+
+.pg-lightbox-close:hover {
+    background-color: #f0f0f0;
+    transform: rotate(90deg);
+}
+
+.pg-close-icon {
+    font-size: 36px;
+    font-weight: 300;
+    color: #2d2d2d;
+    line-height: 1;
+}
+
+.pg-lightbox-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 50px;
+    height: 50px;
+    background-color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.3s ease;
+    padding: 0;
+    margin: 0;
+}
+
+.pg-lightbox-nav:hover {
+    background-color: #f0f0f0;
+}
+
+.pg-lightbox-prev {
+    left: 40px;
+}
+
+.pg-lightbox-next {
+    right: 40px;
+}
+
+.pg-nav-arrow {
+    width: 24px;
+    height: 24px;
+    color: #2d2d2d;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .pg-item {
+        width: 280px;
+        height: 210px;
+    }
+
+    .pg-slider-track {
+        gap: 20px;
+    }
+
+    .pg-zoom-btn {
+        width: 50px;
+        height: 50px;
+    }
+
+    .pg-plus-icon {
+        font-size: 32px;
+    }
+
+    .pg-lightbox-nav {
+        width: 50px;
+        height: 50px;
+    }
+
+    .pg-lightbox-prev {
+        left: 20px;
+    }
+
+    .pg-lightbox-next {
+        right: 20px;
+    }
+
+    .pg-lightbox-close {
+        width: 45px;
+        height: 45px;
+        top: 15px;
+        right: 15px;
+    }
+
+    .pg-close-icon {
+        font-size: 30px;
+    }
+}
+
+@media (max-width: 480px) {
+    .pg-section {
+        padding: 60px 0;
+    }
+
+    .pg-item {
+        width: 240px;
+        height: 180px;
+    }
+
+    .pg-slider-track {
+        gap: 15px;
+    }
+}
+
+body.pg-no-scroll {
+    overflow: hidden;
+}
+</style>
+
+<!-- Gallery Section -->
+<section class="pg-section">
+    <div class="pg-container">
+        <div class="pg-slider-wrapper" id="pgSliderWrapper">
+            <div class="pg-slider-track" id="pgSliderTrack">
+                <!-- Eredeti képek (0-5) -->
+                <div class="pg-item" data-pg-index="0">
+                    <img src="https://picsum.photos/348/259?random=1" alt="Tréning pillanat 1">
+                    <div class="pg-overlay">
+                        <button class="pg-zoom-btn" aria-label="Kép nagyítása">
+                            <span class="pg-plus-icon">+</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pg-item" data-pg-index="1">
+                    <img src="https://picsum.photos/348/259?random=2" alt="Tréning pillanat 2">
+                    <div class="pg-overlay">
+                        <button class="pg-zoom-btn" aria-label="Kép nagyítása">
+                            <span class="pg-plus-icon">+</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pg-item" data-pg-index="2">
+                    <img src="https://picsum.photos/348/259?random=3" alt="Tréning pillanat 3">
+                    <div class="pg-overlay">
+                        <button class="pg-zoom-btn" aria-label="Kép nagyítása">
+                            <span class="pg-plus-icon">+</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pg-item" data-pg-index="3">
+                    <img src="https://picsum.photos/348/259?random=4" alt="Tréning pillanat 4">
+                    <div class="pg-overlay">
+                        <button class="pg-zoom-btn" aria-label="Kép nagyítása">
+                            <span class="pg-plus-icon">+</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pg-item" data-pg-index="4">
+                    <img src="https://picsum.photos/348/259?random=5" alt="Tréning pillanat 5">
+                    <div class="pg-overlay">
+                        <button class="pg-zoom-btn" aria-label="Kép nagyítása">
+                            <span class="pg-plus-icon">+</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pg-item" data-pg-index="5">
+                    <img src="https://picsum.photos/348/259?random=6" alt="Tréning pillanat 6">
+                    <div class="pg-overlay">
+                        <button class="pg-zoom-btn" aria-label="Kép nagyítása">
+                            <span class="pg-plus-icon">+</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Klónozott képek a végtelen görgetéshez (0-5 megismételve) -->
+                <div class="pg-item" data-pg-index="0">
+                    <img src="https://picsum.photos/348/259?random=1" alt="Tréning pillanat 1">
+                    <div class="pg-overlay">
+                        <button class="pg-zoom-btn" aria-label="Kép nagyítása">
+                            <span class="pg-plus-icon">+</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pg-item" data-pg-index="1">
+                    <img src="https://picsum.photos/348/259?random=2" alt="Tréning pillanat 2">
+                    <div class="pg-overlay">
+                        <button class="pg-zoom-btn" aria-label="Kép nagyítása">
+                            <span class="pg-plus-icon">+</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pg-item" data-pg-index="2">
+                    <img src="https://picsum.photos/348/259?random=3" alt="Tréning pillanat 3">
+                    <div class="pg-overlay">
+                        <button class="pg-zoom-btn" aria-label="Kép nagyítása">
+                            <span class="pg-plus-icon">+</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pg-item" data-pg-index="3">
+                    <img src="https://picsum.photos/348/259?random=4" alt="Tréning pillanat 4">
+                    <div class="pg-overlay">
+                        <button class="pg-zoom-btn" aria-label="Kép nagyítása">
+                            <span class="pg-plus-icon">+</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pg-item" data-pg-index="4">
+                    <img src="https://picsum.photos/348/259?random=5" alt="Tréning pillanat 5">
+                    <div class="pg-overlay">
+                        <button class="pg-zoom-btn" aria-label="Kép nagyítása">
+                            <span class="pg-plus-icon">+</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pg-item" data-pg-index="5">
+                    <img src="https://picsum.photos/348/259?random=6" alt="Tréning pillanat 6">
+                    <div class="pg-overlay">
+                        <button class="pg-zoom-btn" aria-label="Kép nagyítása">
+                            <span class="pg-plus-icon">+</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Lightbox Modal -->
+<div class="pg-lightbox" id="pgLightbox">
+    <div class="pg-lightbox-backdrop" id="pgLightboxBackdrop"></div>
+    <div class="pg-lightbox-content">
+        <button class="pg-lightbox-close" id="pgLightboxClose" aria-label="Bezárás">
+            <span class="pg-close-icon">&times;</span>
+        </button>
+        <button class="pg-lightbox-nav pg-lightbox-prev" id="pgLightboxPrev" aria-label="Előző kép">
+            <svg class="pg-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M15 18l-6-6 6-6"/>
+            </svg>
+        </button>
+        <div class="pg-lightbox-img-wrap">
+            <img class="pg-lightbox-img" src="" alt="" id="pgLightboxImage">
+        </div>
+        <button class="pg-lightbox-nav pg-lightbox-next" id="pgLightboxNext" aria-label="Következő kép">
+            <svg class="pg-nav-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 18l6-6-6-6"/>
+            </svg>
+        </button>
+    </div>
+</div>
+
+<script>
+(function() {
+    "use strict";
+
+    // === DOM Elements ===
+    var sliderTrack = document.getElementById('pgSliderTrack');
+    var sliderWrapper = document.getElementById('pgSliderWrapper');
+    var lightbox = document.getElementById('pgLightbox');
+    var lightboxImage = document.getElementById('pgLightboxImage');
+    var lightboxClose = document.getElementById('pgLightboxClose');
+    var lightboxPrev = document.getElementById('pgLightboxPrev');
+    var lightboxNext = document.getElementById('pgLightboxNext');
+    var lightboxBackdrop = document.getElementById('pgLightboxBackdrop');
+
+    var galleryItems = sliderWrapper.querySelectorAll('.pg-item');
+    var totalImages = 6;
+
+    // === State ===
+    var currentImageIndex = 0;
+    var scrollPosition = 0;
+    var isDragging = false;
+    var dragStartX = 0;
+    var dragStartScrollPosition = 0;
+    var autoScrollSpeed = 0.5;
+    var animationFrameId = null;
+    var itemWidth = 348;
+    var gap = 30;
+    var totalWidth = 0;
+
+    // === Auto-scroll ===
+    function startAutoScroll() {
+        function animate() {
+            if (!isDragging) {
+                scrollPosition += autoScrollSpeed;
+                if (scrollPosition >= totalWidth) {
+                    scrollPosition = 0;
+                }
+                updateSliderPosition();
+            }
+            animationFrameId = requestAnimationFrame(animate);
+        }
+        animate();
+    }
+
+    function updateSliderPosition() {
+        sliderTrack.style.transform = 'translateX(-' + scrollPosition + 'px)';
+    }
+
+    // === Drag & Touch ===
+    function getPositionX(event) {
+        return event.type.indexOf('mouse') !== -1
+            ? event.pageX
+            : event.touches[0].clientX;
+    }
+
+    function dragStart(event) {
+        if (event.target.closest('.pg-zoom-btn')) return;
+        isDragging = true;
+        dragStartX = getPositionX(event);
+        dragStartScrollPosition = scrollPosition;
+        sliderWrapper.style.cursor = 'grabbing';
+    }
+
+    function drag(event) {
+        if (!isDragging) return;
+        event.preventDefault();
+
+        var currentX = getPositionX(event);
+        var diff = dragStartX - currentX;
+
+        scrollPosition = dragStartScrollPosition + diff;
+
+        if (scrollPosition < 0) {
+            scrollPosition = totalWidth + scrollPosition;
+            dragStartScrollPosition = scrollPosition;
+            dragStartX = currentX;
+        } else if (scrollPosition >= totalWidth) {
+            scrollPosition = scrollPosition - totalWidth;
+            dragStartScrollPosition = scrollPosition;
+            dragStartX = currentX;
+        }
+
+        updateSliderPosition();
+    }
+
+    function dragEnd() {
+        if (!isDragging) return;
+        isDragging = false;
+        sliderWrapper.style.cursor = 'grab';
+    }
+
+    // Mouse events
+    sliderWrapper.addEventListener('mousedown', dragStart);
+    sliderWrapper.addEventListener('mousemove', drag);
+    sliderWrapper.addEventListener('mouseup', dragEnd);
+    sliderWrapper.addEventListener('mouseleave', dragEnd);
+
+    // Touch events
+    sliderWrapper.addEventListener('touchstart', dragStart, { passive: true });
+    sliderWrapper.addEventListener('touchmove', drag, { passive: false });
+    sliderWrapper.addEventListener('touchend', dragEnd);
+
+    // Prevent context menu on long press
+    sliderWrapper.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+
+    // Prevent native image drag
+    galleryItems.forEach(function(item) {
+        var img = item.querySelector('img');
+        img.addEventListener('dragstart', function(e) { e.preventDefault(); });
+    });
+
+    // === Lightbox ===
+    function openLightbox(index) {
+        currentImageIndex = index;
+        updateLightboxImage();
+        lightbox.classList.add('pg-active');
+        document.body.classList.add('pg-no-scroll');
+    }
+
+    function closeLightbox() {
+        lightbox.classList.remove('pg-active');
+        document.body.classList.remove('pg-no-scroll');
+    }
+
+    function updateLightboxImage() {
+        var items = sliderWrapper.querySelectorAll('.pg-item');
+        var currentItem = null;
+        for (var i = 0; i < items.length; i++) {
+            if (parseInt(items[i].getAttribute('data-pg-index')) === currentImageIndex) {
+                currentItem = items[i];
+                break;
+            }
+        }
+        if (currentItem) {
+            var img = currentItem.querySelector('img');
+            lightboxImage.src = img.src;
+            lightboxImage.alt = img.alt;
+        }
+    }
+
+    function showNextImage() {
+        currentImageIndex = (currentImageIndex + 1) % totalImages;
+        updateLightboxImage();
+    }
+
+    function showPrevImage() {
+        currentImageIndex = (currentImageIndex - 1 + totalImages) % totalImages;
+        updateLightboxImage();
+    }
+
+    // Lightbox button events
+    galleryItems.forEach(function(item) {
+        var zoomBtn = item.querySelector('.pg-zoom-btn');
+        zoomBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            var index = parseInt(item.getAttribute('data-pg-index'));
+            openLightbox(index);
+        });
+    });
+
+    lightboxClose.addEventListener('click', closeLightbox);
+    lightboxBackdrop.addEventListener('click', closeLightbox);
+    lightboxNext.addEventListener('click', showNextImage);
+    lightboxPrev.addEventListener('click', showPrevImage);
+
+    // Keyboard
+    document.addEventListener('keydown', function(e) {
+        if (!lightbox.classList.contains('pg-active')) return;
+        if (e.key === 'Escape') closeLightbox();
+        if (e.key === 'ArrowRight') showNextImage();
+        if (e.key === 'ArrowLeft') showPrevImage();
+    });
+
+    // === Init ===
+    function initGallery() {
+        var firstItem = sliderWrapper.querySelector('.pg-item');
+        if (firstItem) {
+            itemWidth = firstItem.offsetWidth;
+            var trackStyle = window.getComputedStyle(sliderTrack);
+            gap = parseInt(trackStyle.gap) || 30;
+        }
+        totalWidth = (itemWidth + gap) * totalImages;
+        startAutoScroll();
+    }
+
+    if (document.readyState === 'complete') {
+        initGallery();
+    } else {
+        window.addEventListener('load', initGallery);
+    }
+})();
+</script>
